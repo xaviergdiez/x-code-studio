@@ -51,6 +51,21 @@ function price(amount: number, days: number, basis: Price['basis'] = 'fixed'): P
 }
 
 export const PRICING = {
+  /**
+   * Entry offer: one live campaign checked against the guardrail
+   * list, so the buyer sees their own rework before committing to an
+   * audit. About 1 billable day → ~€125/hr.
+   *
+   * ── Read the day count carefully ─────────────────────────────
+   *
+   * `days` here is BILLABLE and it is 1. The five days a buyer sees
+   * are ELAPSED (see DELIVERY.pilot). Priced at 5 billable days this
+   * would be €25/hr, under the roughly €36/hr VBAR presumption, and
+   * it would be evidence for an employment relationship. That is the
+   * exact mistake the €995 audit was rewritten to fix, so do not
+   * widen the scope of this offer without moving the price.
+   */
+  pilot: price(999, 1),
   /** 4 days → ~€109/hr */
   audit: price(3500, 4),
   /** 5 days → ~€149/hr */
@@ -150,6 +165,11 @@ export type Delivery = {
 };
 
 export const DELIVERY = {
+  pilot: {
+    days: 5,
+    startsWhen: 'the kickoff call',
+    revisions: 'One round of questions on the fix list.',
+  },
   audit: {
     days: 5,
     startsWhen: 'the kickoff call',

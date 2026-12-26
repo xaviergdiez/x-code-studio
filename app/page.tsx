@@ -8,7 +8,13 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useForm } from '@formspree/react';
 import { Button } from '@/components/ui/Button';
 import { Section, SectionHeading, Card } from '@/components/ui/Section';
-import { PRICING, priceLabel, AUDIT_CREDIT_DAYS } from '@/lib/pricing';
+import {
+  PRICING,
+  priceLabel,
+  AUDIT_CREDIT_DAYS,
+  DELIVERY,
+  deliveryLabel,
+} from '@/lib/pricing';
 import { SEF_CASE_PUBLISHED } from '@/lib/flags';
 import { AdaptiveStage } from '@/components/home/AdaptiveStage';
 import { HeroFeed } from '@/components/home/HeroFeed';
@@ -122,25 +128,65 @@ function BootSequence({ onComplete }: { onComplete: () => void }) {
 // ═════════════════════════════════════════════════════════════════
 // COST ESTIMATOR
 //
-// The old model compared 2 hours per asset against 0.1 hours and
-// produced a 95% saving, which no buyer believes. This one bills
-// the pipeline build as real work and assumes automation removes
-// 75% of per-asset handling rather than all of it. Defaults land
-// around 65%, and the assumptions are printed under the number.
+// Two rewrites now, and the second was wrong in a more interesting
+// way than the first.
+//
+// Version one compared 2 hours per asset against 0.1 and produced a
+// 95% saving, which no buyer believes. Version two billed the
+// pipeline build as real work and assumed automation removed 75% of
+// per-asset handling. That landed near 65%, but it still claimed the
+// saving comes from making each asset cheaper.
+//
+// Against a production hub it does not. Per-asset handling is
+// already cheap there, and a buyer comparing their own blended rate
+// against an 85 euro default concludes the model was built to
+// flatter. The saving comes from not making the asset twice.
+// Correction rounds are paid for in full every time, and almost
+// nobody counts them.
+//
+// So the model prices rounds. Guardrails do not touch the first
+// pass. They remove a share of the rework, they cost a one-off
+// build, and below roughly two rounds per campaign they do not pay
+// back inside a single campaign. The calculator says so out loud,
+// because the buyer who checks the maths is the one worth having.
 // ═════════════════════════════════════════════════════════════════
-const PIPELINE_SETUP_HOURS = 8;
-const PER_ASSET_REDUCTION = 0.75;
+
+/** One-off build: feed validation, text-fit rules, naming checks. */
+const GUARDRAIL_SETUP_HOURS = 16;
+/** What one correction round costs, as a share of the first pass. */
+const REWORK_SHARE = 0.35;
+/** The share of rework guardrails catch before the work goes out. */
+const ROUND_REDUCTION = 0.6;
+/** Rounds never reach zero. Someone always changes their mind. */
+const MIN_ROUNDS = 1;
+
+const euros = (n: number) => `\u20ac${Math.round(n).toLocaleString('en-GB')}`;
 
 function CostEstimator() {
-  const [assets, setAssets] = useState(50);
-  const [hoursPerAsset, setHoursPerAsset] = useState(2);
-  const [rate, setRate] = useState(85);
+  const [perMarket, setPerMarket] = useState(20);
+  const [markets, setMarkets] = useState(5);
+  const [rounds, setRounds] = useState(3);
+  const [hoursPerAsset, setHoursPerAsset] = useState(1);
+  const [rate, setRate] = useState(55);
 
-  const manualCost = assets * hoursPerAsset * rate;
-  const automatedHours = PIPELINE_SETUP_HOURS + assets * hoursPerAsset * (1 - PER_ASSET_REDUCTION);
-  const automatedCost = automatedHours * rate;
-  const saving = Math.max(0, manualCost - automatedCost);
+  const firstPass = perMarket * markets * hoursPerAsset * rate;
+  // The floor can never add a round the buyer says they do not have.
+  // Without the outer min, setting rounds to 0 made the guarded path
+  // assume 1 and reported the "after" cost as HIGHER than today's,
+  // which reads as a broken calculator and destroys the credibility
+  // the honest model was built for.
+  const guardedRounds = Math.min(
+    rounds,
+    Math.max(MIN_ROUNDS, rounds * (1 - ROUND_REDUCTION)),
+  );
+
+  const manualCost = firstPass * (1 + rounds * REWORK_SHARE);
+  const steadyCost = firstPass * (1 + guardedRounds * REWORK_SHARE);
+  const firstCampaignCost = steadyCost + GUARDRAIL_SETUP_HOURS * rate;
+
+  const saving = Math.max(0, manualCost - steadyCost);
   const percent = manualCost > 0 ? Math.round((saving / manualCost) * 100) : 0;
+  const paysBackFirstTime = manualCost > firstCampaignCost;
 
   const fill = (v: number, min: number, max: number) => {
     const pct = ((v - min) / (max - min)) * 100;
@@ -148,32 +194,53 @@ function CostEstimator() {
   };
 
   const sliders = [
-    { id: 'assets', label: 'Assets per campaign', value: assets, set: setAssets, min: 10, max: 500, step: 1, suffix: '' },
-    { id: 'hours', label: 'Manual hours per asset', value: hoursPerAsset, set: setHoursPerAsset, min: 0.5, max: 5, step: 0.5, suffix: 'hrs' },
-    { id: 'rate', label: 'Blended hourly rate', value: rate, set: setRate, min: 40, max: 200, step: 5, suffix: '€/hr' },
+    { id: 'perMarket', label: 'Assets per market', value: perMarket, set: setPerMarket, min: 5, max: 100, step: 1, suffix: '' },
+    { id: 'markets', label: 'Markets', value: markets, set: setMarkets, min: 1, max: 40, step: 1, suffix: '' },
+    { id: 'rounds', label: 'Correction rounds per campaign', value: rounds, set: setRounds, min: 0, max: 6, step: 1, suffix: '' },
+    { id: 'hours', label: 'Hours per asset, first pass', value: hoursPerAsset, set: setHoursPerAsset, min: 0.25, max: 4, step: 0.25, suffix: 'hrs' },
+    { id: 'rate', label: 'Your blended hourly rate', value: rate, set: setRate, min: 25, max: 150, step: 5, suffix: '\u20ac/hr' },
   ];
 
   return (
     <div className="grid gap-10 md:grid-cols-2">
       <div>
         <p className="text-body text-fg-muted">
-          Move the sliders. The number on the right is your campaign, not a case study.
+          Move the sliders. The saving is not a cheaper asset, it is an asset you
+          do not build twice.
         </p>
-        <dl className="mt-8 space-y-4 border-t border-line pt-6">
-          <div className="flex justify-between text-small">
-            <dt className="text-fg-subtle">Manual cost</dt>
-            <dd className="text-fg">€{manualCost.toLocaleString('en-GB', { maximumFractionDigits: 0 })}</dd>
+
+        <dl className="mt-8 space-y-4 border-t border-line pt-6" aria-live="polite">
+          <div className="flex justify-between gap-4 text-small">
+            <dt className="text-fg-subtle">As it runs now</dt>
+            <dd className="text-fg">{euros(manualCost)}</dd>
           </div>
-          <div className="flex justify-between text-small">
-            <dt className="text-fg-subtle">With a pipeline</dt>
-            <dd className="text-fg">€{automatedCost.toLocaleString('en-GB', { maximumFractionDigits: 0 })}</dd>
+          <div className="flex justify-between gap-4 text-small">
+            <dt className="text-fg-subtle">With guardrails, first campaign</dt>
+            <dd className="text-fg">{euros(firstCampaignCost)}</dd>
+          </div>
+          <div className="flex justify-between gap-4 text-small">
+            <dt className="text-fg-subtle">Every campaign after that</dt>
+            <dd className="text-fg">{euros(steadyCost)}</dd>
           </div>
         </dl>
+
         <p className="mt-6 text-small text-fg-subtle">
-          Assumes a one-off pipeline build of {PIPELINE_SETUP_HOURS} hours, billed at your own
-          rate, and a {PER_ASSET_REDUCTION * 100}% cut in per-asset handling after that. It does
-          not assume the manual work disappears, because it does not.
+          Assumes one correction round costs {Math.round(REWORK_SHARE * 100)}% of a
+          first pass, that guardrails catch {Math.round(ROUND_REDUCTION * 100)}% of
+          the rework rather than all of it, that no campaign gets below one round,
+          and a one-off build of {GUARDRAIL_SETUP_HOURS} hours at your own rate.
+          The first pass costs the same either way, because resizing is not where
+          the money goes.
         </p>
+
+        {!paysBackFirstTime && (
+          <p className="mt-4 text-small text-fg-muted">
+            At this number of rounds the build does not pay for itself in the
+            first campaign. It pays from the second onward, because the build is
+            one-off. If your campaigns genuinely run at one clean round, you do
+            not need guardrails and I would tell you so.
+          </p>
+        )}
       </div>
 
       <Card highlighted>
@@ -204,13 +271,15 @@ function CostEstimator() {
 
           <div className="border-t border-line pt-6" aria-live="polite">
             <p className="text-label uppercase tracking-label text-fg-subtle">
-              Estimated saving per campaign
+              Saved per campaign, once the guardrails exist
             </p>
             <p className="mt-2 text-display font-bold text-neon neon-glow-strong">
-              €{saving.toLocaleString('en-GB', { maximumFractionDigits: 0 })}
+              {euros(saving)}
             </p>
             <p className="mt-2 text-small text-fg-muted">
-              {percent}% of what you spend now.
+              {saving > 0
+                ? `${percent}% of what the same campaign costs you now.`
+                : 'Nothing, at one round. The rework is where the money is.'}
             </p>
             <Button href="#toolbox" size="md" className="mt-6 w-full">
               See what fixes this <ArrowRight size={16} aria-hidden="true" />
@@ -729,11 +798,17 @@ export default function Home() {
         {/* ─── COST ─── */}
         <Section id="cost" tone="raised">
           <div className="contents">
+            {/* Heading and lede follow the model. They used to promise
+                the cost of versioning, which is what the old estimator
+                measured. This one measures rework, and a heading that
+                promises one thing above a calculator that computes
+                another is the kind of mismatch an ops buyer notices
+                first. */}
             <SectionHeading
               eyebrow="Start here"
-              lede="Agencies lose most of their production margin in the versioning phase, and almost nobody measures it."
+              lede="Most production margin goes on building the same asset twice. Almost nobody counts the rounds, so almost nobody sees it."
             >
-              What manual versioning costs you
+              What the corrections cost you
             </SectionHeading>
             <CostEstimator />
           </div>
@@ -859,10 +934,16 @@ export default function Home() {
                         </li>
                       ))}
                     </ul>
+                    {/* md, not sm. sm renders these at 38 to 40px and
+                        the accessibility floor on this site is a 44px
+                        target, the same reason the route cards above
+                        were bumped. These are the primary conversion
+                        buttons, so they are the worst place to miss
+                        it. */}
                     <Button
                       href={tier.href}
                       variant={tier.highlighted ? 'primary' : 'secondary'}
-                      size="sm"
+                      size="md"
                       className="w-full"
                     >
                       {tier.cta}
@@ -871,6 +952,44 @@ export default function Home() {
                 </li>
               ))}
             </ul>
+
+            {/* Entry step, deliberately after the four and not beside
+                them. It is not a fifth way to work, it is a cheaper
+                way to find out whether any of the four is worth
+                buying, so putting it in the grid would have it
+                compete with the things it is meant to lead to.
+
+                The five days are ELAPSED. At five billable days this
+                is €25/hr, under the VBAR presumption, which is the
+                mistake the €995 audit was rewritten to fix. The scope
+                line is what keeps the two apart, so it stays. */}
+            <div className="mt-12 rounded-card border border-line-strong bg-ink-600 p-8">
+              <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+                <div className="max-w-2xl">
+                  <p className="terminal text-label uppercase tracking-label text-signal">
+                    Start smaller
+                  </p>
+                  <h3 className="mt-3 text-h3 font-bold text-fg">
+                    Guardrails pilot, {PRICING.pilot.label}
+                  </h3>
+                  <p className="mt-3 text-small text-fg-muted">
+                    One live campaign of yours, checked end to end: templates,
+                    feed, handoff pack and localisation files. You get a written
+                    fix list ranked by what each one costs you, with the examples
+                    taken from your own campaign rather than someone else&apos;s.
+                  </p>
+                  <p className="mt-4 text-small text-fg-subtle">
+                    {deliveryLabel(DELIVERY.pilot)}. One campaign and one market
+                    set, no build work included. Credited in full against an audit
+                    or a sprint booked within {AUDIT_CREDIT_DAYS} days, so if it
+                    tells you nothing new it has cost you nothing.
+                  </p>
+                </div>
+                <Button href="#contact" variant="secondary" size="md" className="shrink-0">
+                  Start with a pilot
+                </Button>
+              </div>
+            </div>
           </div>
         </Section>
 
