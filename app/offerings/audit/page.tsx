@@ -61,10 +61,26 @@ const COVERS = [
     title: 'The variant path',
     body: 'The route from one master to every size, market and language, put under enough load to find where it breaks.',
     details: [
-      'Feed parsing and validation',
+      'Feed validation before a run, not after',
       'Variant generation at campaign scale',
-      'Localisation accuracy',
+      'Localisation QA and text that has to fit',
       'Asset delivery under load',
+    ],
+  },
+  {
+    /**
+     * Added for the hub situation on the homepage. The other three
+     * passes look at what the pipeline does; this one looks at what
+     * happens between teams, which is where a correction round is
+     * born and where it gets paid for twice.
+     */
+    title: 'The handoff',
+    body: 'What crosses between brief, design and whoever builds the set, and how much of it comes back. Correction rounds are the most expensive thing in a production line and the least measured.',
+    details: [
+      'Where rework starts, and what it costs',
+      'Brief quality and what it leaves ambiguous',
+      'Correction rounds per campaign',
+      'Naming and handoff packs that survive the trip',
     ],
   },
   {
@@ -190,14 +206,24 @@ export default function AuditOffering() {
       <Section>
         <SectionHeading
           eyebrow="What it covers"
-          lede="Four passes over the pipeline, from the repository to what a real placement weighs on a real phone."
+          lede="Five passes over the pipeline, from the repository to what a real placement weighs on a real phone, and what comes back afterwards."
         >
-          Four things get read
+          Five things get read
         </SectionHeading>
 
         <ul className="grid gap-4 md:grid-cols-2">
-          {COVERS.map((c) => (
-            <li key={c.title}>
+          {/* An odd number of cards leaves the last one orphaned beside
+              a gap in a two-column grid, which reads as a missing card
+              rather than a last one. It spans both columns instead. */}
+          {COVERS.map((c, i) => (
+            <li
+              key={c.title}
+              className={
+                i === COVERS.length - 1 && COVERS.length % 2 === 1
+                  ? 'md:col-span-2'
+                  : undefined
+              }
+            >
               <Card>
                 <h3 className="text-h3 font-bold text-fg">{c.title}</h3>
                 <p className="mt-2 text-small text-fg-muted">{c.body}</p>

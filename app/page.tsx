@@ -266,6 +266,26 @@ const ROUTES = [
     cta: 'See what the audit covers',
     href: '/offerings/audit',
   },
+  {
+    /**
+     * The hub situation. Added because the other three describe work
+     * that is late or tangled, and this one describes work that ships
+     * and then comes back, which is a different cost and a different
+     * buyer: whoever owns the margin on a distributed production line.
+     */
+    id: 'hubs',
+    who: 'Production lead across hubs',
+    situation: 'Work goes out, corrections come back',
+    body: 'Every correction round is paid for twice, once to make the asset and once to fix it. The brief, the feed and the template are where that starts, not the resizing.',
+    answer: 'Guardrails at the handoff: feeds validated before they run, text that fits in every language, naming that survives the round trip.',
+    // Points at tooling rather than the audit, which 03 already takes.
+    // Four situations with four destinations also matches the ladder:
+    // a feed validator or a text-fit rule is a built thing, not a
+    // diagnosis, and sending both cards to the same page reads as a
+    // copy-paste slip rather than a choice.
+    cta: 'See the guardrail tooling',
+    href: '/offerings/tooling',
+  },
 ] as const;
 
 const TIERS = [
@@ -633,9 +653,10 @@ export default function Home() {
               </h1>
 
               <p className="enter enter-3 mt-6 max-w-xl text-body text-fg-muted max-lg:order-4 max-lg:mt-0 md:text-h3">
-                I build the pipelines that turn one master creative into every size and
-                every market, then teach your team to run them. Eighteen years shipping
-                campaigns for BMW and Google at Monks, Huawei and FBTO at ThisPageAmsterdam.
+                I build the template systems, feed rules and QA guardrails that stop
+                high-volume production leaking margin between design, markets and
+                delivery hubs. Eighteen years in display: six at Monks on BMW and
+                Google, before that Huawei and FBTO at ThisPageAmsterdam.
               </p>
 
               <div className="enter enter-4 mt-10 flex flex-col gap-4 max-lg:order-5 max-lg:mt-2 sm:flex-row sm:flex-wrap">
@@ -769,11 +790,11 @@ export default function Home() {
             and the contact form is two sections down. */}
         <Section id="routes">
           <div className="contents">
-            <SectionHeading lede="Most people arrive in one of three situations. Start from the one that sounds like yours.">
+            <SectionHeading lede="Most people arrive in one of four situations. Start from the one that sounds like yours.">
               Where are you right now?
             </SectionHeading>
 
-            <ol className="grid gap-6 md:grid-cols-3">
+            <ol className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {ROUTES.map((r, i) => (
                 <li key={r.id} data-reveal-item="scale">
                   <Card interactive>
@@ -800,9 +821,21 @@ export default function Home() {
         {/* ─── TIERS ─── */}
         <Section id="toolbox" tone="raised">
           <div className="contents">
-            <SectionHeading lede="One promise underneath all four: manual ad production becomes an automated pipeline, and your team can run it without me.">
+            {/* The promise sentence is the site's anchor: every offer is
+                a tier of it, so it gets extended rather than replaced.
+                "A system with guardrails" is the addition; "your team
+                can run it without me" is the part that must survive,
+                because it is what separates this from staffing. */}
+            <SectionHeading lede="One promise underneath all four: manual ad production becomes a system with guardrails, and your team can run it without me.">
               Four ways to work with this
             </SectionHeading>
+
+            {/* Only platforms there is shipped work on. The draft plan
+                listed five more; naming a platform invites the buyer to
+                ask about it on the first call. */}
+            <p className="terminal mb-6 text-label uppercase tracking-label text-fg-subtle">
+              Delivers into Adform, Google DV360, Google Studio and Meta
+            </p>
 
             <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {TIERS.map((tier) => (
@@ -904,7 +937,12 @@ export default function Home() {
               </div>
             ) : (
               <>
-                <SectionHeading lede="One reply from me within two working days. If it is not something I can fix, I will say so.">
+                {/* The heading stays broad. "Tell me where corrections
+                    come back from" was the drafted version, and it is a
+                    better hook, but it speaks to one of the four
+                    situations above and shuts out the other three. It
+                    leads the lede instead. */}
+                <SectionHeading lede="Where do corrections come back from? One reply from me within two working days. If it is not something I can fix, I will say so.">
                   Tell me what is broken
                 </SectionHeading>
 
